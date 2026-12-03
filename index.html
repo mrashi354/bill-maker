@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill / GST Invoice Maker</title>
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --accent:#e8590c;
+  --bg:#f5f6f8;
+  --panel:#ffffff;
+  --text:#17202e;
+  --muted:#5b6672;
+  --line:#dde3ea;
+  --chip:#f0f3f7;
+  --focus:#2456d6;
+  --danger:#b42318;
+  --shadow:0 12px 30px rgba(23,32,46,.09);
+  /* Bill hamesha white paper jaisa dikhega, dark mode sirf app chrome par hai */
+  --paper:#ffffff;
+  --paper-ink:#17202e;
+  --paper-muted:#66717e;
+  --paper-line:#dde3ea;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#10151c;
+    --panel:#1a212b;
+    --text:#edf2f8;
+    --muted:#aab6c4;
+    --line:#303b4a;
+    --chip:#232d39;
+    --focus:#8fb4ff;
+    --danger:#ff9a8f;
+    --shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Hind','Noto Sans Devanagari',system-ui,-apple-system,'Segoe UI',sans-serif;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,legend{font-family:'Baloo 2','Noto Sans Devanagari',system-ui,sans-serif;line-height:1.2}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:5px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none !important}
+
+.app{max-width:1140px;margin:0 auto;padding:22px 14px 56px}
+.app-head{margin-bottom:18px}
+.app-head h1{font-size:clamp(26px,6.4vw,38px);margin:4px 0 6px;font-weight:700}
+.eyebrow{margin:0;color:var(--accent);font-weight:600;font-size:13px;letter-spacing:.02em}
+.sub{margin:0;color:var(--muted);font-size:15px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.preview-panel{order:-1}
+@media (min-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr) minmax(360px,430px)}
+  .preview-panel{order:0;position:sticky;top:16px}
+}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+.form-panel{container-type:inline-size}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.panel-head h2{font-size:21px;margin:0}
+.badge{font-size:12px;font-weight:600;color:var(--accent);background:var(--chip);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.field{margin-bottom:14px;min-width:0}
+.field label{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.field .help{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:-2px;margin-bottom:6px}
+input[type=text],input[type=tel],input[type=number],select{
+  width:100%;padding:10px 12px;font:inherit;color:var(--text);
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  min-width:0;
+}
+input::placeholder{color:var(--muted);opacity:.75}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px}
+.full{grid-column:1/-1}
+@media (min-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.items-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 12px}
+.items-head h3{font-size:17px;margin:0}
+.item-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"name del" "bottom bottom";
+  gap:8px;align-items:end;
+  border:1px solid var(--line);border-radius:13px;padding:10px;margin-bottom:10px;background:var(--panel);
+}
+.item-top{display:contents}
+.item-top .field{grid-area:name}
+.item-bottom{grid-area:bottom;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.item-row .field{margin-bottom:0}
+.item-row .js-remove{grid-area:del}
+.item-label{display:block;font-size:11px;font-weight:600;color:var(--muted);margin:0 0 3px;line-height:1.2;letter-spacing:.03em;text-transform:uppercase}
+@container (min-width:560px){
+  .item-row{grid-template-columns:minmax(0,1fr) 72px 88px 92px auto;grid-template-areas:"name qty rate gst del";padding:12px}
+  .item-bottom{display:contents}
+  .item-bottom .field:nth-child(1){grid-area:qty}
+  .item-bottom .field:nth-child(2){grid-area:rate}
+  .item-bottom .field:nth-child(3){grid-area:gst}
+}
+.mini-btn{
+  font:inherit;font-size:13px;font-weight:600;padding:8px 10px;border-radius:9px;
+  border:1px solid var(--line);background:var(--chip);color:var(--danger);
+  cursor:pointer;min-height:42px;white-space:nowrap;
+}
+.mini-btn:disabled{opacity:.45;cursor:not-allowed;color:var(--muted)}
+.add-btn{width:100%;margin-top:2px}
+.actions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:18px}
+@media (min-width:560px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.btn{
+  font:inherit;font-weight:600;font-size:14px;text-align:center;cursor:pointer;
+  padding:11px 12px;border-radius:11px;border:1px solid var(--line);
+  background:var(--chip);color:var(--text);min-height:44px;
+  text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+}
+.btn:hover{filter:brightness(.97)}
+.btn.primary{background:var(--accent);border-color:transparent;color:#fff}
+.btn.ghost{background:transparent;color:var(--muted)}
+.btn[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.hint{font-size:12px;color:var(--muted);margin:12px 2px 0}
+
+.preview-stage{padding:10px;border-radius:14px;background:var(--chip)}
+/* White paper bill */
+.bill{
+  background:var(--paper);color:var(--paper-ink);
+  border:1px solid var(--paper-line);border-radius:12px;padding:20px;
+  box-shadow:0 6px 18px rgba(23,32,46,.12);
+  font-size:14px;line-height:1.45;
+}
+.bill-shop{font-family:'Baloo 2','Noto Sans Devanagari',system-ui,sans-serif;font-size:clamp(24px,6vw,31px);font-weight:700;margin:0;overflow-wrap:anywhere}
+.bill-shop.placeholder{color:var(--paper-muted);font-size:22px}
+.bill-gstin{margin:3px 0 0;font-size:12.5px;color:var(--paper-muted);letter-spacing:.03em;overflow-wrap:anywhere}
+.bill-meta{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:12px;font-size:13px;color:var(--paper-muted)}
+.bill-meta strong{color:var(--paper-ink);font-weight:600}
+.bill-cust{margin:8px 0 0;font-size:13.5px;overflow-wrap:anywhere}
+.bill-cust span{color:var(--paper-muted)}
+.bill-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:14px;border-top:2px solid var(--paper-ink)}
+.bill-table{width:100%;min-width:330px;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.bill-table th,.bill-table td{padding:8px 4px;text-align:left;border-bottom:1px solid var(--paper-line);vertical-align:top}
+.bill-table th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--paper-muted);white-space:nowrap;font-weight:600}
+.bill-table .num{text-align:right;white-space:nowrap}
+.bill-table td.item-name{overflow-wrap:anywhere;min-width:120px}
+.bill-table tbody tr:last-child td{border-bottom:1px solid var(--paper-ink)}
+.totals{margin:12px 0 0 auto;width:min(100%,270px)}
+.total-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:13.5px}
+.total-row.grand{border-top:1px solid var(--paper-ink);margin-top:6px;padding-top:8px;font-size:16px;font-weight:700}
+.thanks{text-align:center;font-family:'Baloo 2','Noto Sans Devanagari',system-ui,sans-serif;font-size:15px;margin:18px 0 0;padding-top:12px;border-top:1px dashed var(--paper-line)}
+
+#toast{
+  position:fixed;left:50%;bottom:18px;transform:translate(-50%,12px);
+  max-width:min(92vw,460px);padding:11px 16px;border-radius:999px;
+  background:var(--text);color:var(--bg);font-weight:600;font-size:14px;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;text-align:center;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;color:#000}
+  .app{max-width:none;margin:0;padding:0}
+  .app-head,.form-panel,.hint,.panel-head,#toast{display:none !important}
+  .layout{display:block}
+  .preview-panel{border:0;box-shadow:none;padding:0;background:#fff;display:block;position:static;top:auto}
+  .preview-stage{background:#fff;padding:0;border-radius:0}
+  .bill{border:0;box-shadow:none;padding:0;border-radius:0;width:100%;max-width:none}
+  .bill-scroll{overflow:visible}
+  .bill-table{min-width:0}
+  .bill-table th,.bill-table td{padding:7px 5px}
+  .total-row,.totals,.bill-shop,.bill-gstin,.bill-meta,.bill-cust,.bill-table,.thanks{color:#000}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="app-head">
+    <p class="eyebrow">Chhote dukaandaar ke liye</p>
+    <h1>Bill / GST Invoice Maker</h1>
+    <p class="sub">Form bharo, bill turant bane — sab kuch isi browser mein.</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel form-panel" aria-labelledby="formTitle">
+      <div class="panel-head">
+        <h2 id="formTitle">Bill ki jaankari</h2>
+        <span class="badge">Live preview</span>
+      </div>
+
+      <form id="billForm" autocomplete="off">
+        <div class="grid">
+          <div class="field">
+            <label for="shop">Dukaan ka naam</label>
+            <input id="shop" type="text" placeholder="Jaise: Sharma Kirana Store" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="gstin">GSTIN <span class="help" style="display:inline;margin:0">(optional)</span></label>
+            <input id="gstin" type="text" placeholder="27ABCDE1234F1Z5" maxlength="20" autocapitalize="characters">
+          </div>
+          <div class="field">
+            <label for="customer">Grahak ka naam</label>
+            <input id="customer" type="text" placeholder="Jaise: Ramesh Kumar" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="phone">Grahak ka phone</label>
+            <input id="phone" type="tel" inputmode="tel" placeholder="9876543210" maxlength="20">
+          </div>
+        </div>
+
+        <div class="items-head">
+          <h3 id="itemsTitle">Samaan</h3>
+          <span class="badge" id="itemCount">2 items</span>
+        </div>
+        <div id="items" aria-labelledby="itemsTitle"></div>
+        <button type="button" id="addItem" class="btn add-btn">+ Item jodo</button>
+      </form>
+
+      <div class="actions" aria-label="Bill ke actions">
+        <a id="waBtn" class="btn primary" href="#" target="_blank" rel="noopener noreferrer">WhatsApp par bhejo</a>
+        <button type="button" id="copyBtn" class="btn">Text copy karo</button>
+        <button type="button" id="printBtn" class="btn">Print</button>
+        <button type="button" id="pdfBtn" class="btn">Save as PDF</button>
+        <button type="button" id="newBtn" class="btn ghost">Naya bill</button>
+      </div>
+      <p class="hint">PDF ke liye “Save as PDF” dabao aur print dialog mein “Save as PDF” chuno. Koi server ya tracking nahi — data sirf is browser mein rehta hai.</p>
+    </section>
+
+    <aside class="panel preview-panel" aria-labelledby="previewTitle">
+      <div class="panel-head">
+        <h2 id="previewTitle">Bill preview</h2>
+        <span class="badge" id="billBadge">B000000</span>
+      </div>
+      <div class="preview-stage">
+        <article id="bill" class="bill" aria-label="Bill preview">
+          <header>
+            <h2 id="billShop" class="bill-shop placeholder">Dukaan ka naam</h2>
+            <p id="billGstin" class="bill-gstin" hidden></p>
+            <p class="bill-meta">
+              <span>Bill no. <strong id="billNo">B000000</strong></span>
+              <span><strong id="billDate"></strong></span>
+            </p>
+            <p class="bill-cust" id="billCustWrap" hidden><span>Grahak: </span><strong id="billCustomer"></strong></p>
+            <p class="bill-cust" id="billPhoneWrap" hidden><span>Phone: </span><span id="billPhone"></span></p>
+          </header>
+          <div class="bill-scroll" tabindex="0" role="region" aria-label="Bill ki item table — chhoti screen par sideways scroll karein">
+            <table class="bill-table">
+              <caption class="sr-only">Bill ke items, qty, rate, GST aur rakam</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  <th scope="col" class="num">Qty</th>
+                  <th scope="col" class="num">Rate</th>
+                  <th scope="col" class="num">GST</th>
+                  <th scope="col" class="num">Rakam</th>
+                </tr>
+              </thead>
+              <tbody id="billItems"></tbody>
+            </table>
+          </div>
+          <div class="totals">
+            <div class="total-row"><span>Subtotal</span><span id="subtotal">₹0.00</span></div>
+            <div class="total-row" id="cgstRow" hidden><span>CGST</span><span id="cgst">₹0.00</span></div>
+            <div class="total-row" id="sgstRow" hidden><span>SGST</span><span id="sgst">₹0.00</span></div>
+            <div class="total-row grand"><span>Kul</span><span id="grand">₹0.00</span></div>
+          </div>
+          <p class="thanks">Dhanyavaad, phir aaiyega</p>
+        </article>
+      </div>
+      <p class="hint">Chhoti screen par table sideways scroll karke poori dekhein.</p>
+    </aside>
+  </main>
+</div>
+
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'bill-maker-v1';
+  var SAMPLES = [
+    { name: 'Aata',   qty: 2, rate: 50,  gst: 5 },
+    { name: 'Chawal', qty: 1, rate: 120, gst: 12 }
+  ];
+  var GST_OPTIONS = [0, 5, 12, 18, 28];
+  var inr = new Intl.NumberFormat('en-IN', {
+    style: 'currency', currency: 'INR',
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('billForm');
+  var itemsEl = $('items');
+  var toastTimer = null;
+  var saveWarned = false;
+  var rowSeq = 0;
+  var billDate = formatDate(new Date());
+  var currentMessage = '';
+
+  function escHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function val(id) { return $(id) ? $(id).value.trim() : ''; }
+  function toast(msg) {
+    try {
+      var el = $('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2800);
+    } catch (e) {}
+  }
+  function money(paise) { return inr.format(paise / 100); }
+  function formatDate(d) {
+    try {
+      return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(d);
+    } catch (e) {
+      return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    }
+  }
+  function formatQty(v) {
+    var n = Number(v);
+    if (!isFinite(n) || n < 0) n = 0;
+    return String(Math.round(n * 1000) / 1000);
+  }
+  function rateToPaise(v) {
+    var n = Number(v);
+    if (!isFinite(n) || n < 0) n = 0;
+    return Math.round(n * 100);
+  }
+  function validGst(v) {
+    var n = Number(v);
+    return GST_OPTIONS.indexOf(n) >= 0 ? n : 0;
+  }
+
+  /* localStorage: har call try/catch mein */
+  function loadStore() {
+    try {
+      var data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      return data && typeof data === 'object' ? data : {};
+    } catch (e) { return {}; }
+  }
+  function saveStore() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        shop: val('shop'), gstin: val('gstin'), billNo: billNo
+      }));
+      saveWarned = false;
+    } catch (e) {
+      if (!saveWarned) {
+        saveWarned = true;
+        toast('Is browser mein data save nahi ho paaya');
+      }
+    }
+  }
+  function randomSix() {
+    try {
+      if (window.crypto && window.crypto.getRandomValues) {
+        var a = new Uint32Array(1);
+        window.crypto.getRandomValues(a);
+        return String(a[0] % 1000000).padStart(6, '0');
+      }
+    } catch (e) {}
+    return String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+  }
+  function newBillNumber() {
+    var old = String(loadStore().billNo || '');
+    var next = randomSix();
+    while (next === old) { next = randomSix(); }
+    return next;
+  }
+
+  var saved = loadStore();
+  var billNo = /^\d{6}$/.test(String(saved.billNo || '')) ? String(saved.billNo) : newBillNumber();
+
+  /* Item rows: inputs kabhi dobara nahi banaye jaate, isliye typing ke dauran focus nahi chhutta */
+  function addItem(data, focusIt) {
+    var d = data || {};
+    var seq = ++rowSeq;
+    var name = String(d.name == null ? '' : d.name);
+    var qty = formatQty(d.qty == null ? 1 : d.qty);
+    var rate = String(rateToPaise(d.rate == null ? 0 : d.rate) / 100);
+    var gst = validGst(d.gst == null ? 0 : d.gst);
+
+    var opts = GST_OPTIONS.map(function (g) {
+      return '<option value="' + g + '"' + (g === gst ? ' selected' : '') + '>' + g + '%</option>';
+    }).join('');
+
+    var row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML =
+      '<div class="item-top">' +
+        '<div class="field">' +
+          '<label class="item-label" for="iname-' + seq + '">Item</label>' +
+          '<input id="iname-' + seq + '" class="js-name" type="text" placeholder="Item ka naam" maxlength="80" value="' + escHtml(name) + '">' +
+        '</div>' +
+      '</div>' +
+      '<div class="item-bottom">' +
+        '<div class="field">' +
+          '<label class="item-label" for="iqty-' + seq + '">Qty</label>' +
+          '<input id="iqty-' + seq + '" class="js-qty" type="number" min="0" step="0.1" inputmode="decimal" value="' + escHtml(qty) + '">' +
+        '</div>' +
+        '<div class="field">' +
+          '<label class="item-label" for="irate-' + seq + '">Rate (₹)</label>' +
+          '<input id="irate-' + seq + '" class="js-rate" type="number" min="0" step="0.01" inputmode="decimal" value="' + escHtml(rate) + '">' +
+        '</div>' +
+        '<div class="field">' +
+          '<label class="item-label" for="igst-' + seq + '">GST %</label>' +
+          '<select id="igst-' + seq + '" class="js-gst">' + opts + '</select>' +
+        '</div>' +
+      '</div>' +
+      '<button type="button" class="mini-btn js-remove" aria-label="Item ' + seq + ' hatao">Hatao</button>';
+
+    itemsEl.appendChild(row);
+    if (focusIt) {
+      try { row.querySelector('.js-name').focus(); } catch (e) {}
+    }
+    return row;
+  }
+
+  function readItems() {
+    var rows = itemsEl.querySelectorAll('.item-row');
+    return Array.prototype.map.call(rows, function (row) {
+      return {
+        name: row.querySelector('.js-name').value.trim(),
+        qty: row.querySelector('.js-qty').value,
+        rate: row.querySelector('.js-rate').value,
+        gst: validGst(row.querySelector('.js-gst').value)
+      };
+    });
+  }
+
+  function snapshot() {
+    var shop = val('shop');
+    var gstin = val('gstin');
+    var customer = val('customer');
+    var phone = val('phone');
+    var items = readItems().map(function (it, i) {
+      var paise = rateToPaise(it.rate) * formatQtyToNumber(it.qty);
+      paise = Math.round(paise);
+      return {
+        name: it.name || 'Item ' + (i + 1),
+        qtyText: formatQty(it.qty),
+        ratePaise: rateToPaise(it.rate),
+        gst: it.gst,
+        paise: paise,
+        gstPaise: Math.round(paise * it.gst / 100)
+      };
+    });
+    var subtotal = 0, gstTotal = 0;
+    items.forEach(function (it) { subtotal += it.paise; gstTotal += it.gstPaise; });
+    var cgst = Math.floor(gstTotal / 2);
+    var sgst = gstTotal - cgst;
+
+    var lines = ['*' + (shop || 'Dukaan') + '*'];
+    if (gstin) lines.push('GSTIN: ' + gstin);
+    lines.push('Bill no. B' + billNo + ' — ' + billDate, '');
+    items.forEach(function (it) {
+      lines.push(it.name + ' - ' + it.qtyText + ' x ' + money(it.ratePaise) + ' = ' + money(it.paise));
+    });
+    lines.push('', 'Subtotal: ' + money(subtotal));
+    lines.push('GST: ' + money(gstTotal) + (gstTotal > 0 ? ' (CGST ' + money(cgst) + ' + SGST ' + money(sgst) + ')' : ''));
+    lines.push('*Kul: ' + money(subtotal + gstTotal) + '*', '', 'Dhanyavaad, phir aaiyega');
+
+    return {
+      shop: shop, gstin: gstin, customer: customer, phone: phone,
+      items: items, subtotal: subtotal, gstTotal: gstTotal,
+      cgst: cgst, sgst: sgst, grand: subtotal + gstTotal,
+      message: lines.join('\n')
+    };
+  }
+  function formatQtyToNumber(v) {
+    var n = Number(v);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function render() {
+    var s = snapshot();
+
+    $('billShop').textContent = s.shop || 'Dukaan ka naam';
+    $('billShop').classList.toggle('placeholder', !s.shop);
+    $('billGstin').textContent = s.gstin ? 'GSTIN: ' + s.gstin : '';
+    $('billGstin').hidden = !s.gstin;
+    $('billNo').textContent = 'B' + billNo;
+    $('billBadge').textContent = 'B' + billNo;
+    $('billDate').textContent = billDate;
+    $('billCustomer').textContent = s.customer;
+    $('billCustWrap').hidden = !s.customer;
+    $('billPhone').textContent = s.phone;
+    $('billPhoneWrap').hidden = !s.phone;
+
+    /* User ka input innerHTML mein sirf escape karke daala jaata hai */
+    $('billItems').innerHTML = s.items.map(function (it) {
+      return '<tr>' +
+        '<td class="item-name">' + escHtml(it.name) + '</td>' +
+        '<td class="num">' + escHtml(it.qtyText) + '</td>' +
+        '<td class="num">' + escHtml(money(it.ratePaise)) + '</td>' +
+        '<td class="num">' + it.gst + '%</td>' +
+        '<td class="num">' + escHtml(money(it.paise)) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    $('subtotal').textContent = money(s.subtotal);
+    $('cgst').textContent = money(s.cgst);
+    $('sgst').textContent = money(s.sgst);
+    $('grand').textContent = money(s.grand);
+    $('cgstRow').hidden = s.gstTotal === 0;
+    $('sgstRow').hidden = s.gstTotal === 0;
+
+    var rows = itemsEl.querySelectorAll('.item-row');
+    var count = rows.length;
+    $('itemCount').textContent = count + (count === 1 ? ' item' : ' items');
+    Array.prototype.forEach.call(rows, function (row, idx) {
+      var btn = row.querySelector('.js-remove');
+      btn.disabled = count <= 1;
+      btn.setAttribute('aria-label', 'Item ' + (idx + 1) + ' hatao');
+    });
+
+    currentMessage = s.message;
+    var num = waNumber(s.phone);
+    var link = $('waBtn');
+    if (num) {
+      link.setAttribute('href', 'https://wa.me/' + num + '?text=' + encodeURIComponent(s.message));
+      link.setAttribute('aria-disabled', 'false');
+    } else {
+      link.setAttribute('href', '#');
+      link.setAttribute('aria-disabled', 'true');
+    }
+  }
+
+  function waNumber(raw) {
+    var d = String(raw || '').replace(/\D/g, '');
+    if (d.length === 10) return '91' + d;
+    if (d.length === 11 && d.charAt(0) === '0') return '91' + d.slice(1);
+    if (d.length === 12 && d.slice(0, 2) === '91') return d;
+    if (d.length > 10) return d;
+    return '';
+  }
+
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); }
+      finally {
+        if (ta.parentNode) ta.parentNode.removeChild(ta);
+      }
+      toast(ok ? 'Text copy ho gaya' : 'Copy nahi ho paaya');
+    } catch (e) { toast('Copy nahi ho paaya'); }
+  }
+  function copyText() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(currentMessage).then(function () {
+          toast('Text copy ho gaya');
+        }).catch(function () { fallbackCopy(currentMessage); });
+        return;
+      }
+    } catch (e) {}
+    fallbackCopy(currentMessage);
+  }
+
+  function doPrint() {
+    try { window.print(); } catch (e) { toast('Print nahi ho paaya'); }
+  }
+  function newBill() {
+    billNo = newBillNumber();
+    billDate = formatDate(new Date());
+    $('customer').value = '';
+    $('phone').value = '';
+    itemsEl.innerHTML = '';
+    rowSeq = 0;
+    SAMPLES.forEach(function (d) { addItem(d, false); });
+    saveStore();
+    render();
+    toast('Naya bill shuru — Bill no. B' + billNo);
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); });
+  form.addEventListener('input', function (e) {
+    render();
+    if (e.target && (e.target.id === 'shop' || e.target.id === 'gstin')) saveStore();
+  });
+  form.addEventListener('change', function (e) {
+    render();
+    if (e.target && (e.target.id === 'shop' || e.target.id === 'gstin')) saveStore();
+  });
+  $('addItem').addEventListener('click', function () { addItem({ name: '', qty: 1, rate: 0, gst: 0 }, true); render(); });
+  itemsEl.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.js-remove') : null;
+    if (!btn || btn.disabled) return;
+    var row = btn.closest('.item-row');
+    if (row) { row.remove(); render(); }
+  });
+
+  $('waBtn').addEventListener('click', function (e) {
+    if (this.getAttribute('aria-disabled') === 'true') {
+      e.preventDefault();
+      toast('Pehle grahak ka 10-digit phone bharo');
+      try { $('phone').focus(); } catch (err) {}
+    }
+  });
+  $('copyBtn').addEventListener('click', copyText);
+  $('printBtn').addEventListener('click', doPrint);
+  $('pdfBtn').addEventListener('click', function () {
+    toast('Print dialog mein “Save as PDF” chuno');
+    doPrint();
+  });
+  $('newBtn').addEventListener('click', newBill);
+
+  try {
+    $('shop').value = typeof saved.shop === 'string' ? saved.shop : '';
+    $('gstin').value = typeof saved.gstin === 'string' ? saved.gstin : '';
+  } catch (e) {}
+  SAMPLES.forEach(function (d) { addItem(d, false); });
+  saveStore();
+  render();
+})();
+</script>
+</body>
+</html>
