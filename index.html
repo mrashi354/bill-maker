@@ -10,7 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --accent:#e8590c;
+  --accent:#c2410c;
+  --on-accent:#ffffff;
   --bg:#f5f6f8;
   --panel:#ffffff;
   --text:#17202e;
@@ -28,6 +29,8 @@
 }
 @media (prefers-color-scheme: dark){
   :root{
+    --accent:#ffab73;
+    --on-accent:#1c1008;
     --bg:#10151c;
     --panel:#1a212b;
     --text:#edf2f8;
@@ -119,7 +122,7 @@ input::placeholder{color:var(--muted);opacity:.75}
   text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;
 }
 .btn:hover{filter:brightness(.97)}
-.btn.primary{background:var(--accent);border-color:transparent;color:#fff}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent)}
 .btn.ghost{background:transparent;color:var(--muted)}
 .btn[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .hint{font-size:12px;color:var(--muted);margin:12px 2px 0}
@@ -214,11 +217,11 @@ input::placeholder{color:var(--muted);opacity:.75}
           <h3 id="itemsTitle">Samaan</h3>
           <span class="badge" id="itemCount">2 items</span>
         </div>
-        <div id="items" aria-labelledby="itemsTitle"></div>
+        <div id="items" role="group" aria-labelledby="itemsTitle"></div>
         <button type="button" id="addItem" class="btn add-btn">+ Item jodo</button>
       </form>
 
-      <div class="actions" aria-label="Bill ke actions">
+      <div class="actions" role="group" aria-label="Bill ke actions">
         <a id="waBtn" class="btn primary" href="#" target="_blank" rel="noopener noreferrer">WhatsApp par bhejo</a>
         <button type="button" id="copyBtn" class="btn">Text copy karo</button>
         <button type="button" id="printBtn" class="btn">Print</button>
@@ -324,15 +327,18 @@ input::placeholder{color:var(--muted);opacity:.75}
       return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
     }
   }
-  function formatQty(v) {
+  function qtyValue(v) {
     var n = Number(v);
     if (!isFinite(n) || n < 0) n = 0;
-    return String(Math.round(n * 1000) / 1000);
+    var rounded = Math.round(n * 1000) / 1000;
+    return isFinite(rounded) ? rounded : 0;
   }
+  function formatQty(v) { return String(qtyValue(v)); }
   function rateToPaise(v) {
     var n = Number(v);
-    if (!isFinite(n) || n < 0) n = 0;
-    return Math.round(n * 100);
+    if (!isFinite(n) || n < 0) return 0;
+    var paise = Math.round(n * 100);
+    return isFinite(paise) ? paise : 0;
   }
   function validGst(v) {
     var n = Number(v);
@@ -442,15 +448,19 @@ input::placeholder{color:var(--muted);opacity:.75}
     var customer = val('customer');
     var phone = val('phone');
     var items = readItems().map(function (it, i) {
-      var paise = rateToPaise(it.rate) * formatQtyToNumber(it.qty);
-      paise = Math.round(paise);
+      var qty = qtyValue(it.qty);
+      var ratePaise = rateToPaise(it.rate);
+      var paise = Math.round(ratePaise * qty);
+      if (!isFinite(paise) || paise < 0) paise = 0;
+      var gstPaise = Math.round(paise * it.gst / 100);
+      if (!isFinite(gstPaise) || gstPaise < 0) gstPaise = 0;
       return {
         name: it.name || 'Item ' + (i + 1),
-        qtyText: formatQty(it.qty),
-        ratePaise: rateToPaise(it.rate),
+        qtyText: String(qty),
+        ratePaise: ratePaise,
         gst: it.gst,
         paise: paise,
-        gstPaise: Math.round(paise * it.gst / 100)
+        gstPaise: gstPaise
       };
     });
     var subtotal = 0, gstTotal = 0;
@@ -475,11 +485,6 @@ input::placeholder{color:var(--muted);opacity:.75}
       message: lines.join('\n')
     };
   }
-  function formatQtyToNumber(v) {
-    var n = Number(v);
-    return isFinite(n) && n > 0 ? n : 0;
-  }
-
   function render() {
     var s = snapshot();
 
@@ -539,7 +544,6 @@ input::placeholder{color:var(--muted);opacity:.75}
     if (d.length === 10) return '91' + d;
     if (d.length === 11 && d.charAt(0) === '0') return '91' + d.slice(1);
     if (d.length === 12 && d.slice(0, 2) === '91') return d;
-    if (d.length > 10) return d;
     return '';
   }
 
